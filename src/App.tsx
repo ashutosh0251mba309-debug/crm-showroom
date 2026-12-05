@@ -24,7 +24,6 @@ import { CRMProvider, useCRM } from './context/CRMContext';
 
 const CRMRouter: React.FC = () => {
   const {
-    isVerifiedGoogle,
     isEnteredWorkspace,
     activeNav,
     selectedRecord,
@@ -32,7 +31,7 @@ const CRMRouter: React.FC = () => {
     canManageTeam,
   } = useCRM();
 
-  if (!isVerifiedGoogle || !isEnteredWorkspace) {
+  if (!isEnteredWorkspace) {
     return <LoginScreen />;
   }
 
