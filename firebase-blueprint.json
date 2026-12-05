@@ -1,0 +1,62 @@
+{
+  "entities": {
+    "VerifiedUser": {
+      "title": "VerifiedUser",
+      "description": "Google-verified DriveIQ CRM operator session profile bound to Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the signed-in user."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified Google email address."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name from Google account."
+        },
+        "activeRole": {
+          "type": "string",
+          "enum": ["Sales Executive", "Showroom Manager", "Customer Relations", "Admin"],
+          "description": "Currently selected showroom simulation role."
+        },
+        "activeExecutiveId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Selected showroom persona identifier."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when verification profile was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest verification or role switch."
+        }
+      },
+      "required": ["uid", "email", "displayName", "activeRole", "activeExecutiveId", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/VerifiedUser"
+      },
+      "description": "Private Google-verified profile and active showroom role state for each authenticated user."
+    }
+  }
+}

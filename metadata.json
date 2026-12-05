@@ -1,0 +1,6 @@
+{
+  "name": "DriveIQ CRM",
+  "description": "Automotive showroom customer analytics and sales pipeline CRM prototype for managing leads, test drives, deals, customers, vehicles, and service visits.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
