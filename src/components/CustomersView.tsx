@@ -65,6 +65,7 @@ export const CustomersView: React.FC = () => {
     bulkChangeCustomerOwner,
     updateServiceVisit,
     deleteServiceVisit,
+    loadDummyCustomers,
     getUserName,
     getVehicleName,
   } = useCRM();
@@ -499,8 +500,20 @@ export const CustomersView: React.FC = () => {
                 <tbody className="divide-y divide-slate-100 text-xs">
                   {filteredCustomers.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="px-4 py-10 text-center text-slate-500">
-                        No customers found. Click + New or Import CSV to add your first customer.
+                      <td colSpan={8} className="px-4 py-10 text-center text-slate-500 space-y-3">
+                        <div>
+                          No customers found. Click + New or Import CSV to add your first customer.
+                        </div>
+                        {customers.length === 0 && (
+                          <button
+                            type="button"
+                            onClick={loadDummyCustomers}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#E8F1FF] text-[#0B5FFF] text-xs font-semibold hover:bg-[#0B5FFF] hover:text-white transition-colors cursor-pointer"
+                          >
+                            <Users className="w-3.5 h-3.5" />
+                            Load 25 Dummy Customers
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ) : (

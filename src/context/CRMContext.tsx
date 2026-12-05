@@ -1,5 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { createEmptyWorkspaceData } from '../data/seedData';
+import {
+  createDummyCustomers,
+  createEmptyWorkspaceData,
+  createFullDummyWorkspaceData,
+} from '../data/seedData';
 import type {
   ActivityEntry,
   Customer,
@@ -42,6 +46,8 @@ interface PersistedCRMData {
   activeRole: UserRole;
   activeUserId: string;
   isEnteredWorkspace: boolean;
+  seededDummyCustomers25?: boolean;
+  seededFullDummyDataV1?: boolean;
 }
 
 export interface ToastNotice {
@@ -185,6 +191,8 @@ interface CRMContextValue {
   deleteUpcomingCar: (id: string) => void;
 
   // Reset & Toasts
+  loadDummyCustomers: () => void;
+  resetDemoData: () => void;
   clearWorkspaceData: () => void;
   toast: ToastNotice | null;
   dismissToast: () => void;
@@ -205,26 +213,76 @@ function loadInitialState(): PersistedCRMData {
         Array.isArray(parsed.vehicles) &&
         Array.isArray(parsed.users)
       ) {
-        const fallback = createEmptyWorkspaceData();
+        const fullSeed = createFullDummyWorkspaceData();
+        const existingCustomers = Array.isArray(parsed.customers) ? parsed.customers : [];
+        const existingLeads = Array.isArray(parsed.leads) ? parsed.leads : [];
+        const existingDeals = Array.isArray(parsed.deals) ? parsed.deals : [];
+        const existingTestDrives = Array.isArray(parsed.testDrives) ? parsed.testDrives : [];
+        const existingServiceVisits = Array.isArray(parsed.serviceVisits) ? parsed.serviceVisits : [];
+        const existingFollowUps = Array.isArray(parsed.customerFollowUps)
+          ? parsed.customerFollowUps
+          : [];
+        const existingNews = Array.isArray(parsed.newsArticles) ? parsed.newsArticles : [];
+        const existingUpcoming = Array.isArray(parsed.upcomingCars) ? parsed.upcomingCars : [];
+
+        const shouldAutoSeedFull =
+          !parsed.seededFullDummyDataV1 &&
+          existingLeads.length === 0 &&
+          existingDeals.length === 0 &&
+          existingTestDrives.length === 0 &&
+          existingServiceVisits.length === 0;
+
+        if (shouldAutoSeedFull) {
+          return {
+            users: parsed.users.length > 0 ? parsed.users : fullSeed.users,
+            vehicles: parsed.vehicles.length > 0 ? parsed.vehicles : fullSeed.vehicles,
+            leads: fullSeed.leads,
+            customers: existingCustomers.length >= 25 ? existingCustomers : fullSeed.customers,
+            customerFollowUps:
+              existingFollowUps.length > 0 ? existingFollowUps : fullSeed.customerFollowUps,
+            testDrives: fullSeed.testDrives,
+            deals: fullSeed.deals,
+            serviceVisits: fullSeed.serviceVisits,
+            activities:
+              Array.isArray(parsed.activities) && parsed.activities.length > 0
+                ? parsed.activities
+                : fullSeed.activities,
+            feedbacks:
+              Array.isArray(parsed.feedbacks) && parsed.feedbacks.length > 0
+                ? parsed.feedbacks
+                : fullSeed.feedbacks,
+            recentRecords: Array.isArray(parsed.recentRecords) ? parsed.recentRecords : [],
+            newsArticles: existingNews.length > 0 ? existingNews : fullSeed.newsArticles,
+            upcomingCars: existingUpcoming.length > 0 ? existingUpcoming : fullSeed.upcomingCars,
+            activeRole: parsed.activeRole ?? 'Showroom Manager',
+            activeUserId: parsed.activeUserId ?? 'mgr_1',
+            isEnteredWorkspace: Boolean(parsed.isEnteredWorkspace),
+            seededDummyCustomers25: true,
+            seededFullDummyDataV1: true,
+          };
+        }
+
+        const shouldAutoSeedCustomers =
+          !parsed.seededDummyCustomers25 && existingCustomers.length === 0;
         return {
-          users: parsed.users.length > 0 ? parsed.users : fallback.users,
-          vehicles: parsed.vehicles ?? fallback.vehicles,
-          leads: parsed.leads ?? [],
-          customers: Array.isArray(parsed.customers) ? parsed.customers : [],
-          customerFollowUps: Array.isArray(parsed.customerFollowUps)
-            ? parsed.customerFollowUps
-            : [],
-          testDrives: Array.isArray(parsed.testDrives) ? parsed.testDrives : [],
-          deals: Array.isArray(parsed.deals) ? parsed.deals : [],
-          serviceVisits: Array.isArray(parsed.serviceVisits) ? parsed.serviceVisits : [],
+          users: parsed.users.length > 0 ? parsed.users : fullSeed.users,
+          vehicles: parsed.vehicles ?? fullSeed.vehicles,
+          leads: existingLeads,
+          customers: shouldAutoSeedCustomers ? createDummyCustomers() : existingCustomers,
+          customerFollowUps: existingFollowUps,
+          testDrives: existingTestDrives,
+          deals: existingDeals,
+          serviceVisits: existingServiceVisits,
           activities: Array.isArray(parsed.activities) ? parsed.activities : [],
           feedbacks: Array.isArray(parsed.feedbacks) ? parsed.feedbacks : [],
           recentRecords: Array.isArray(parsed.recentRecords) ? parsed.recentRecords : [],
-          newsArticles: Array.isArray(parsed.newsArticles) ? parsed.newsArticles : [],
-          upcomingCars: Array.isArray(parsed.upcomingCars) ? parsed.upcomingCars : [],
+          newsArticles: existingNews,
+          upcomingCars: existingUpcoming,
           activeRole: parsed.activeRole ?? 'Showroom Manager',
           activeUserId: parsed.activeUserId ?? 'mgr_1',
           isEnteredWorkspace: Boolean(parsed.isEnteredWorkspace),
+          seededDummyCustomers25: true,
+          seededFullDummyDataV1: true,
         };
       }
     }
@@ -232,15 +290,15 @@ function loadInitialState(): PersistedCRMData {
     // Ignore localStorage read/parse errors safely
   }
 
-  const clean = createEmptyWorkspaceData();
+  const fullSeed = createFullDummyWorkspaceData();
   return {
-    ...clean,
+    ...fullSeed,
     recentRecords: [],
-    newsArticles: [],
-    upcomingCars: [],
     activeRole: 'Showroom Manager',
     activeUserId: 'mgr_1',
     isEnteredWorkspace: false,
+    seededDummyCustomers25: true,
+    seededFullDummyDataV1: true,
   };
 }
 
@@ -1545,6 +1603,44 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [showToast]
   );
 
+  const loadDummyCustomers = useCallback(() => {
+    const dummy = createDummyCustomers();
+    setData((prev) => {
+      const existingPhones = new Set(prev.customers.map((c) => c.normalizedPhone));
+      const additions = dummy.filter((c) => !existingPhones.has(c.normalizedPhone));
+      const nextCustomers = prev.customers.length === 0 ? dummy : [...prev.customers, ...additions];
+      return {
+        ...prev,
+        customers: nextCustomers,
+        seededDummyCustomers25: true,
+      };
+    });
+    showToast({
+      message: 'Loaded 25 dummy customer profiles',
+      tone: 'success',
+    });
+  }, [showToast]);
+
+  const resetDemoData = useCallback(() => {
+    const fullSeed = createFullDummyWorkspaceData();
+    setData((prev) => ({
+      ...fullSeed,
+      users: prev.users.length > 0 ? prev.users : fullSeed.users,
+      vehicles: prev.vehicles.length > 0 ? prev.vehicles : fullSeed.vehicles,
+      recentRecords: [],
+      activeRole: prev.activeRole,
+      activeUserId: prev.activeUserId,
+      isEnteredWorkspace: prev.isEnteredWorkspace,
+      seededDummyCustomers25: true,
+      seededFullDummyDataV1: true,
+    }));
+    setSelectedRecord(null);
+    showToast({
+      message: 'Loaded full synthetic showroom demo dataset',
+      tone: 'success',
+    });
+  }, [showToast]);
+
   const clearWorkspaceData = useCallback(() => {
     const clean = createEmptyWorkspaceData();
     try {
@@ -1563,6 +1659,8 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       activeRole: prev.activeRole,
       activeUserId: prev.activeUserId,
       isEnteredWorkspace: prev.isEnteredWorkspace,
+      seededDummyCustomers25: true,
+      seededFullDummyDataV1: true,
     }));
     setSelectedRecord(null);
     showToast({
@@ -1655,6 +1753,8 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     addUpcomingCar,
     incrementUpcomingWatchlist,
     deleteUpcomingCar,
+    loadDummyCustomers,
+    resetDemoData,
     clearWorkspaceData,
     toast,
     dismissToast,

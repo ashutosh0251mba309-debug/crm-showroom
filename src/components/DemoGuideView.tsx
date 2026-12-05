@@ -2,6 +2,7 @@ import React from 'react';
 import {
   ArrowRight,
   Download,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -22,6 +23,7 @@ export const DemoGuideView: React.FC = () => {
     currentUser,
     setActiveNav,
     switchUserPersona,
+    resetDemoData,
     clearWorkspaceData,
   } = useCRM();
 
@@ -42,14 +44,24 @@ export const DemoGuideView: React.FC = () => {
             Live workspace record counts, CSV import template, and role access overview
           </p>
         </div>
-        <button
-          type="button"
-          onClick={clearWorkspaceData}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-red-200 bg-white text-red-600 text-xs font-semibold hover:bg-red-50 cursor-pointer self-start"
-        >
-          <Trash2 className="w-3.5 h-3.5" />
-          Clear All Records
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          <button
+            type="button"
+            onClick={resetDemoData}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-blue-200 bg-[#E8F1FF] text-[#0B5FFF] text-xs font-semibold hover:bg-[#0B5FFF] hover:text-white transition-colors cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Reset Demo Data
+          </button>
+          <button
+            type="button"
+            onClick={clearWorkspaceData}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-red-200 bg-white text-red-600 text-xs font-semibold hover:bg-red-50 cursor-pointer"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            Clear All Records
+          </button>
+        </div>
       </div>
 
       {/* Live Workspace Record Counts */}
