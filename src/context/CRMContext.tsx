@@ -1,9 +1,18 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   createDummyCustomers,
   createEmptyWorkspaceData,
   createFullDummyWorkspaceData,
 } from '../data/seedData';
+import {
+  auth,
+  mapAuthErrorMessage,
+  onAuthStateChanged,
+  signInWithGoogleVerified,
+  signOutGoogle,
+  syncVerifiedSessionToFirestore,
+  type User,
+} from '../firebase';
 import type {
   ActivityEntry,
   Customer,
@@ -67,7 +76,14 @@ export interface DuplicateMatch {
 }
 
 interface CRMContextValue {
-  // Role & Workspace Entry
+  // Google Auth & Role Workspace Entry
+  firebaseUser: User | null;
+  authReady: boolean;
+  authError: string | null;
+  authBusy: boolean;
+  isVerifiedGoogle: boolean;
+  loginWithGoogle: () => Promise<void>;
+  logoutGoogle: () => Promise<void>;
   isEnteredWorkspace: boolean;
   currentUser: ShowroomUser;
   activeRole: UserRole;
@@ -305,6 +321,12 @@ function loadInitialState(): PersistedCRMData {
 export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [data, setData] = useState<PersistedCRMData>(() => loadInitialState());
 
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
+  const lastSyncedSessionRef = useRef<string>('');
+
   const [activeNav, setActiveNav] = useState<NavSection>('home');
   const [activeReportTab, setActiveReportTab] = useState<ReportTab>('sources');
   const [selectedRecord, setSelectedRecord] = useState<{
@@ -312,15 +334,6 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     id: string;
   } | null>(null);
   const [toast, setToast] = useState<ToastNotice | null>(null);
-
-  // Persist to localStorage wrapped in try/catch
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    } catch {
-      // Ignore quota/private mode storage errors
-    }
-  }, [data]);
 
   const showToast = useCallback((notice: Omit<ToastNotice, 'id'>) => {
     const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -334,6 +347,80 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const timer = window.setTimeout(() => setToast(null), 6000);
     return () => window.clearTimeout(timer);
   }, [toast]);
+
+  // Subscribe to Firebase Authentication state
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (user && !user.emailVerified) {
+        setFirebaseUser(null);
+        setAuthError('Your Google account email must be verified to access DriveIQ CRM.');
+      } else {
+        setFirebaseUser(user);
+        setAuthError(null);
+      }
+      setAuthReady(true);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const isVerifiedGoogle = Boolean(
+    firebaseUser && firebaseUser.emailVerified && firebaseUser.email
+  );
+
+  // Persist verified Google session + role selection to Firestore (no-op writes skipped)
+  useEffect(() => {
+    if (!authReady || !isVerifiedGoogle || !firebaseUser) return;
+    const syncKey = `${firebaseUser.uid}|${data.activeRole}|${data.activeUserId}`;
+    if (lastSyncedSessionRef.current === syncKey) return;
+    lastSyncedSessionRef.current = syncKey;
+    void syncVerifiedSessionToFirestore(firebaseUser, data.activeRole, data.activeUserId).catch(
+      (err) => {
+        lastSyncedSessionRef.current = '';
+        console.warn('Session profile sync deferred:', err);
+      }
+    );
+  }, [authReady, isVerifiedGoogle, firebaseUser, data.activeRole, data.activeUserId]);
+
+  const loginWithGoogle = useCallback(async () => {
+    setAuthBusy(true);
+    setAuthError(null);
+    try {
+      const user = await signInWithGoogleVerified();
+      setFirebaseUser(user);
+      showToast({
+        message: `Signed in with Google (${user.email})`,
+        tone: 'success',
+      });
+    } catch (err) {
+      setAuthError(mapAuthErrorMessage(err));
+    } finally {
+      setAuthBusy(false);
+    }
+  }, [showToast]);
+
+  const logoutGoogle = useCallback(async () => {
+    setAuthBusy(true);
+    try {
+      await signOutGoogle();
+      lastSyncedSessionRef.current = '';
+      setFirebaseUser(null);
+      setData((prev) => ({ ...prev, isEnteredWorkspace: false }));
+      showToast({ message: 'Signed out from Google', tone: 'info' });
+    } catch (err) {
+      setAuthError(mapAuthErrorMessage(err));
+    } finally {
+      setAuthBusy(false);
+    }
+  }, [showToast]);
+
+  // Persist to localStorage wrapped in try/catch
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch {
+      // Ignore quota/private mode storage errors
+    }
+  }, [data]);
 
   const resolveUserIdForRole = useCallback(
     (role: UserRole, preferredId?: string): string => {
@@ -1670,6 +1757,13 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [showToast]);
 
   const value: CRMContextValue = {
+    firebaseUser,
+    authReady,
+    authError,
+    authBusy,
+    isVerifiedGoogle,
+    loginWithGoogle,
+    logoutGoogle,
     isEnteredWorkspace: data.isEnteredWorkspace,
     currentUser,
     activeRole: data.activeRole,

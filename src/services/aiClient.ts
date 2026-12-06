@@ -1,8 +1,17 @@
-async function postJSON<T>(url: string, body: unknown): Promise<T> {
+import { auth } from '../firebase';
+
+async function authFetch<T>(url: string, body: unknown): Promise<T> {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) {
+    throw new Error('Please sign in with Google before using DriveIQ AI features.');
+  }
+
+  const idToken = await user.getIdToken();
   const res = await fetch(url, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      Authorization: `Bearer ${idToken}`,
     },
     body: JSON.stringify(body),
   });
@@ -23,7 +32,7 @@ export async function askAICopilot(
   messages: CopilotMessage[],
   crmContext: Record<string, unknown>
 ): Promise<string> {
-  const data = await postJSON<{ reply: string }>('/api/ai/copilot', {
+  const data = await authFetch<{ reply: string }>('/api/ai/copilot', {
     messages,
     crmContext,
   });
@@ -50,7 +59,7 @@ export async function parseLeadWithAI(
   rawText: string,
   availableModels: Array<{ id: string; name: string; fuelType: string; exShowroomPrice: number }>
 ): Promise<ParsedLeadFields> {
-  const data = await postJSON<{ extracted: ParsedLeadFields }>('/api/ai/parse-lead', {
+  const data = await authFetch<{ extracted: ParsedLeadFields }>('/api/ai/parse-lead', {
     rawText,
     availableModels,
   });
@@ -70,7 +79,7 @@ export async function analyzeRecordWithAI(
   record: Record<string, unknown>,
   relatedSummary: Record<string, unknown>
 ): Promise<RecordAIAnalysis> {
-  const data = await postJSON<{ analysis: RecordAIAnalysis }>('/api/ai/analyze-record', {
+  const data = await authFetch<{ analysis: RecordAIAnalysis }>('/api/ai/analyze-record', {
     recordType,
     record,
     relatedSummary,
@@ -88,7 +97,7 @@ export async function getReportInsightsWithAI(
   reportTab: string,
   metrics: unknown
 ): Promise<ReportAIInsights> {
-  const data = await postJSON<{ insights: ReportAIInsights }>('/api/ai/report-insights', {
+  const data = await authFetch<{ insights: ReportAIInsights }>('/api/ai/report-insights', {
     reportTab,
     metrics,
   });
@@ -115,7 +124,7 @@ export async function getPredictiveStrategyWithAI(payload: {
   scenarioForecast: Record<string, unknown>;
   topFeatures: Array<Record<string, unknown>>;
 }): Promise<PredictiveAIStrategy> {
-  const data = await postJSON<{ strategy: PredictiveAIStrategy }>(
+  const data = await authFetch<{ strategy: PredictiveAIStrategy }>(
     '/api/ai/predictive-strategy',
     payload
   );
@@ -154,6 +163,6 @@ export interface LiveAutoNewsResponse {
 }
 
 export async function fetchLiveAutoNewsWithAI(topic?: string): Promise<LiveAutoNewsResponse> {
-  return postJSON<LiveAutoNewsResponse>('/api/ai/auto-news', { topic });
+  return authFetch<LiveAutoNewsResponse>('/api/ai/auto-news', { topic });
 }
 
