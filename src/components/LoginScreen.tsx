@@ -1,14 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import {
   Briefcase,
-  CheckCircle2,
   Edit3,
   Gauge,
   HeartHandshake,
-  LogOut,
   Plus,
   ShieldCheck,
-  Sparkles,
   Trash2,
   UserCheck,
   Users,
@@ -73,16 +70,9 @@ const ROLE_CARDS: Array<{
 
 export const LoginScreen: React.FC = () => {
   const {
-    firebaseUser,
-    authReady,
-    authError,
-    authBusy,
-    isVerifiedGoogle,
     users,
     activeRole,
     currentUser,
-    loginWithGoogle,
-    logoutGoogle,
     enterWorkspaceAsRole,
     toast,
     dismissToast,
@@ -111,7 +101,7 @@ export const LoginScreen: React.FC = () => {
   }, [executives, selectedExecId]);
 
   const canEnterAsSelected =
-    isVerifiedGoogle && (selectedRole !== 'Sales Executive' || Boolean(selectedExecId));
+    selectedRole !== 'Sales Executive' || Boolean(selectedExecId);
 
   const handleEnter = () => {
     if (!canEnterAsSelected) return;
@@ -137,7 +127,7 @@ export const LoginScreen: React.FC = () => {
               Showroom Customer Analytics &amp; Sales Workspace
             </h1>
             <p className="text-sm text-slate-600 mt-1">
-              Sign in with Google and choose a showroom role to enter your DriveIQ CRM workspace.
+              Choose a showroom role to enter your DriveIQ CRM workspace.
             </p>
           </div>
           <div className="text-xs text-slate-500 whitespace-nowrap">
@@ -145,130 +135,13 @@ export const LoginScreen: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Panel: Google Sign-In Window */}
-          <div className="lg:col-span-5 bg-white rounded-2xl border border-blue-100 shadow-sm p-6">
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#0B5FFF]">
-                Step 1 · Google Sign-In
-              </span>
-              {isVerifiedGoogle && (
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-2 py-0.5">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  Verified
-                </span>
-              )}
-            </div>
-
-            {!authReady ? (
-              <div className="py-8 text-center text-sm text-slate-500">
-                Checking Google sign-in session...
-              </div>
-            ) : isVerifiedGoogle && firebaseUser ? (
-              <div className="space-y-4">
-                <div className="flex items-center gap-3.5 p-4 rounded-xl bg-[#E8F1FF]/60 border border-blue-100">
-                  {firebaseUser.photoURL ? (
-                    <img
-                      src={firebaseUser.photoURL}
-                      alt={firebaseUser.displayName || 'Google User'}
-                      referrerPolicy="no-referrer"
-                      className="w-12 h-12 rounded-full border border-blue-200 object-cover shrink-0"
-                    />
-                  ) : (
-                    <div className="w-12 h-12 rounded-full bg-[#0B5FFF] text-white flex items-center justify-center font-semibold text-base shrink-0">
-                      {(firebaseUser.displayName || firebaseUser.email || 'U').slice(0, 2).toUpperCase()}
-                    </div>
-                  )}
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-[#0A2540] truncate">
-                      {firebaseUser.displayName || 'Verified User'}
-                    </div>
-                    <div className="text-xs text-slate-600 truncate">{firebaseUser.email}</div>
-                    <div className="text-[11px] text-emerald-700 font-medium mt-0.5">
-                      Signed in with Google
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-3 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => void loginWithGoogle()}
-                    disabled={authBusy}
-                    className="text-xs font-medium text-[#0B5FFF] hover:underline disabled:opacity-50 cursor-pointer"
-                  >
-                    Use another Google account
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void logoutGoogle()}
-                    disabled={authBusy}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-[#0A2540] disabled:opacity-50 cursor-pointer"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                    Sign out
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <p className="text-sm text-slate-600 leading-relaxed">
-                  Open the Google Sign-In window to authenticate your operator account before accessing showroom CRM records and AI tools.
-                </p>
-
-                <button
-                  type="button"
-                  onClick={() => void loginWithGoogle()}
-                  disabled={authBusy}
-                  className="w-full inline-flex items-center justify-center gap-3 px-4 py-3 rounded-xl bg-white border border-slate-300 hover:border-[#0B5FFF] hover:bg-[#F4F8FF] text-[#0A2540] font-semibold text-sm shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
-                >
-                  <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                    <path
-                      fill="#4285F4"
-                      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
-                    />
-                    <path
-                      fill="#34A853"
-                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"
-                    />
-                    <path
-                      fill="#FBBC05"
-                      d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"
-                    />
-                    <path
-                      fill="#EA4335"
-                      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"
-                    />
-                  </svg>
-                  {authBusy ? 'Opening Google Sign-In...' : 'Sign in with Google'}
-                </button>
-
-                {authError && (
-                  <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
-                    {authError}
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="mt-6 pt-5 border-t border-slate-100">
-              <div className="flex items-start gap-2.5 text-xs text-slate-500">
-                <Sparkles className="w-4 h-4 text-[#0B5FFF] shrink-0 mt-0.5" />
-                <span>
-                  Secured via Google Sign-In popup. Switch showroom roles anytime from the top bar after entering.
-                </span>
-              </div>
-            </div>
+        <div className="bg-white rounded-2xl border border-blue-100 shadow-sm p-6 md:p-7">
+          <div className="flex items-center justify-between mb-4">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#0B5FFF]">
+              Choose Showroom Role
+            </span>
+            <span className="text-xs text-slate-500">Switchable anytime in top bar</span>
           </div>
-
-          {/* Right Panel: Role Picker */}
-          <div className="lg:col-span-7 bg-white rounded-2xl border border-blue-100 shadow-sm p-6">
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#0B5FFF]">
-                Step 2 · Choose Showroom Role
-              </span>
-              <span className="text-xs text-slate-500">Switchable anytime in top bar</span>
-            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
               {ROLE_CARDS.map((card) => {
@@ -411,11 +284,9 @@ export const LoginScreen: React.FC = () => {
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-slate-100">
               <div className="text-xs text-slate-500">
-                {!isVerifiedGoogle
-                  ? 'Sign in with Google on the left to unlock the workspace'
-                  : selectedRole === 'Sales Executive' && !selectedExecId
-                    ? 'Add a Sales Executive profile above to continue'
-                    : `Ready to enter as ${selectedRoleUser?.name ?? executives.find((e) => e.id === selectedExecId)?.name ?? selectedRole} (${selectedRole})`}
+                {selectedRole === 'Sales Executive' && !selectedExecId
+                  ? 'Add a Sales Executive profile above to continue'
+                  : `Ready to enter as ${selectedRoleUser?.name ?? executives.find((e) => e.id === selectedExecId)?.name ?? selectedRole} (${selectedRole})`}
               </div>
               <button
                 type="button"
@@ -426,7 +297,6 @@ export const LoginScreen: React.FC = () => {
                 Enter DriveIQ CRM
               </button>
             </div>
-          </div>
         </div>
       </div>
 
