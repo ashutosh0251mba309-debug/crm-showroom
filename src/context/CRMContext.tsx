@@ -4,6 +4,14 @@ import {
   createEmptyWorkspaceData,
   createFullDummyWorkspaceData,
 } from '../data/seedData';
+import {
+  auth,
+  onAuthStateChanged,
+  signInWithGoogleVerified,
+  signOutGoogle,
+  syncVerifiedSessionToFirestore,
+  type User,
+} from '../firebase';
 import type {
   ActivityEntry,
   Customer,
@@ -67,10 +75,17 @@ export interface DuplicateMatch {
 }
 
 interface CRMContextValue {
-  // Role & Workspace Entry
+  // Auth & Role
+  firebaseUser: User | null;
+  authReady: boolean;
+  authError: string | null;
+  authBusy: boolean;
+  isVerifiedGoogle: boolean;
   isEnteredWorkspace: boolean;
   currentUser: ShowroomUser;
   activeRole: UserRole;
+  loginWithGoogle: () => Promise<User | null>;
+  logoutGoogle: () => Promise<void>;
   enterWorkspaceAsRole: (role: UserRole, userId?: string) => void;
   switchUserPersona: (role: UserRole, userId?: string) => void;
   leaveToLogin: () => void;
@@ -304,6 +319,10 @@ function loadInitialState(): PersistedCRMData {
 
 export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [data, setData] = useState<PersistedCRMData>(() => loadInitialState());
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
 
   const [activeNav, setActiveNav] = useState<NavSection>('home');
   const [activeReportTab, setActiveReportTab] = useState<ReportTab>('sources');
@@ -322,6 +341,29 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [data]);
 
+  // Listen to Firebase Auth state
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (user) => {
+      setFirebaseUser(user);
+      setAuthReady(true);
+    });
+    return unsub;
+  }, []);
+
+  // Sync verified session to Firestore when authenticated & entered workspace
+  useEffect(() => {
+    if (!authReady || !firebaseUser || !firebaseUser.emailVerified || !data.isEnteredWorkspace) {
+      return;
+    }
+    void syncVerifiedSessionToFirestore({
+      user: firebaseUser,
+      activeRole: data.activeRole,
+      activeExecutiveId: data.activeUserId,
+    }).catch((err) => {
+      console.error('Session sync error:', err);
+    });
+  }, [authReady, firebaseUser, data.activeRole, data.activeUserId, data.isEnteredWorkspace]);
+
   const showToast = useCallback((notice: Omit<ToastNotice, 'id'>) => {
     const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     setToast({ ...notice, id });
@@ -334,6 +376,39 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const timer = window.setTimeout(() => setToast(null), 6000);
     return () => window.clearTimeout(timer);
   }, [toast]);
+
+  const loginWithGoogle = useCallback(async (): Promise<User | null> => {
+    setAuthBusy(true);
+    setAuthError(null);
+    try {
+      const user = await signInWithGoogleVerified();
+      setFirebaseUser(user);
+      showToast({
+        message: `Signed in with Google: ${user.email}`,
+        tone: 'success',
+      });
+      return user;
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Google sign-in failed.';
+      setAuthError(msg);
+      return null;
+    } finally {
+      setAuthBusy(false);
+    }
+  }, [showToast]);
+
+  const logoutGoogle = useCallback(async () => {
+    setAuthBusy(true);
+    try {
+      await signOutGoogle();
+      setFirebaseUser(null);
+      setData((prev) => ({ ...prev, isEnteredWorkspace: false }));
+      setSelectedRecord(null);
+      setActiveNav('home');
+    } finally {
+      setAuthBusy(false);
+    }
+  }, []);
 
   const resolveUserIdForRole = useCallback(
     (role: UserRole, preferredId?: string): string => {
@@ -397,6 +472,8 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       data.users[0]
     );
   }, [data.users, data.activeUserId, data.activeRole]);
+
+  const isVerifiedGoogle = Boolean(firebaseUser && firebaseUser.emailVerified);
 
   const canViewAllRecords = data.activeRole !== 'Sales Executive';
   const canApproveDiscounts =
@@ -1670,9 +1747,16 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [showToast]);
 
   const value: CRMContextValue = {
+    firebaseUser,
+    authReady,
+    authError,
+    authBusy,
+    isVerifiedGoogle,
     isEnteredWorkspace: data.isEnteredWorkspace,
     currentUser,
     activeRole: data.activeRole,
+    loginWithGoogle,
+    logoutGoogle,
     enterWorkspaceAsRole,
     switchUserPersona,
     leaveToLogin,
