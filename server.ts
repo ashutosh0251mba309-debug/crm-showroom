@@ -1,6 +1,5 @@
 import 'dotenv/config';
-import express, { type NextFunction, type Request, type Response } from 'express';
-import fs from 'fs';
+import express, { type Request, type Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, Type } from '@google/genai';
@@ -11,66 +10,6 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const MODEL_NAME = 'gemini-4-hydrogen';
 const FALLBACK_MODEL_NAME = 'gemini-3.1-flash-lite';
-
-function loadFirebaseApiKey(): string {
-  try {
-    const configPath = path.resolve(__dirname, 'firebase-applet-config.json');
-    const raw = fs.readFileSync(configPath, 'utf-8');
-    const parsed = JSON.parse(raw) as { apiKey?: string };
-    return parsed.apiKey ?? '';
-  } catch {
-    return '';
-  }
-}
-
-const FIREBASE_WEB_API_KEY = loadFirebaseApiKey();
-
-async function requireVerifiedGoogleUser(
-  req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
-  if (!FIREBASE_WEB_API_KEY) {
-    res.status(503).json({ error: 'Firebase configuration is missing on the server.' });
-    return;
-  }
-
-  const authHeader = req.headers.authorization ?? '';
-  const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-  if (!idToken) {
-    res.status(401).json({ error: 'Google Sign-In is required to use DriveIQ AI features.' });
-    return;
-  }
-
-  try {
-    const verifyRes = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(FIREBASE_WEB_API_KEY)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken }),
-      }
-    );
-
-    if (!verifyRes.ok) {
-      res.status(401).json({ error: 'Your Google session has expired. Please sign in again.' });
-      return;
-    }
-
-    const payload = (await verifyRes.json()) as {
-      users?: Array<{ localId?: string; email?: string; emailVerified?: boolean }>;
-    };
-    const verifiedUser = payload.users?.[0];
-    if (!verifiedUser || !verifiedUser.emailVerified) {
-      res.status(401).json({ error: 'A Google account with a verified email is required.' });
-      return;
-    }
-
-    next();
-  } catch {
-    res.status(401).json({ error: 'Unable to verify Google authentication token.' });
-  }
-}
 
 function getGenAIClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -168,7 +107,7 @@ async function startServer() {
   });
 
   // 1. Showroom AI Copilot Chat
-  app.post('/api/ai/copilot', requireVerifiedGoogleUser, async (req: Request, res: Response) => {
+  app.post('/api/ai/copilot', async (req: Request, res: Response) => {
     try {
       const { messages, crmContext } = req.body as {
         messages?: Array<{ role: 'user' | 'assistant'; content: string }>;
@@ -209,7 +148,7 @@ async function startServer() {
   });
 
   // 2. Smart Natural-Language Lead Parser
-  app.post('/api/ai/parse-lead', requireVerifiedGoogleUser, async (req: Request, res: Response) => {
+  app.post('/api/ai/parse-lead', async (req: Request, res: Response) => {
     try {
       const { rawText, availableModels } = req.body as {
         rawText?: string;
@@ -258,7 +197,7 @@ async function startServer() {
   });
 
   // 3. Lead / Deal Record AI Coach & Follow-Up Generator
-  app.post('/api/ai/analyze-record', requireVerifiedGoogleUser, async (req: Request, res: Response) => {
+  app.post('/api/ai/analyze-record', async (req: Request, res: Response) => {
     try {
       const { recordType, record, relatedSummary } = req.body as {
         recordType?: string;
@@ -300,7 +239,7 @@ async function startServer() {
   });
 
   // 4. Reports AI Executive Insights
-  app.post('/api/ai/report-insights', requireVerifiedGoogleUser, async (req: Request, res: Response) => {
+  app.post('/api/ai/report-insights', async (req: Request, res: Response) => {
     try {
       const { reportTab, metrics } = req.body as {
         reportTab?: string;
@@ -342,7 +281,7 @@ async function startServer() {
   });
 
   // 5. Predictive Sales Strategy Generator (ML + Regression + Confusion Matrix Advisor)
-  app.post('/api/ai/predictive-strategy', requireVerifiedGoogleUser, async (req: Request, res: Response) => {
+  app.post('/api/ai/predictive-strategy', async (req: Request, res: Response) => {
     try {
       const { regressionSummary, confusionSummary, scenarioForecast, topFeatures } = req.body as {
         regressionSummary?: Record<string, unknown>;
@@ -402,7 +341,7 @@ async function startServer() {
   });
 
   // 6. Live Automotive News & Upcoming Cars Radar (Google Search Grounded)
-  app.post('/api/ai/auto-news', requireVerifiedGoogleUser, async (req: Request, res: Response) => {
+  app.post('/api/ai/auto-news', async (req: Request, res: Response) => {
     try {
       const { topic } = req.body as { topic?: string };
       const cleanTopic =
